@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;padding:0;width:720px;height:1280px;overflow:hidden;background:transparent;
+    font-family:"Noto Sans SC","Source Han Sans SC","Microsoft YaHei",sans-serif;}
+  #wrap{position:absolute;inset:0;}
+  .scrim{position:absolute;left:0;right:0;bottom:0;height:340px;
+    background:linear-gradient(to top,rgba(0,0,0,0.5),rgba(0,0,0,0));}
+  .line{position:absolute;left:40px;right:40px;bottom:130px;text-align:center;color:#fff;
+    font-size:42px;letter-spacing:6px;font-weight:500;line-height:1.6;
+    text-shadow:0 2px 14px rgba(0,0,0,0.75);opacity:0;}
+  .tick{position:absolute;left:50%;bottom:96px;width:56px;height:3px;margin-left:-28px;
+    background:rgba(255,255,255,0.85);border-radius:2px;transform:scaleX(0);
+    transform-origin:left center;box-shadow:0 1px 6px rgba(0,0,0,0.6);}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="scrim"></div>
+  <div class="line" id="l1">我曾经走过多遥远的路</div>
+  <div class="tick" id="t1"></div>
+</div>
+<script>
+  function fade(t, t0, t1, fin, fout) {
+    if (t < t0 || t > t1) return 0;
+    if (t < t0 + fin) return (t - t0) / fin;
+    if (t > t1 - fout) return (t1 - t) / fout;
+    return 1;
+  }
+  window.__seek = function (tMs) {
+    var o1 = fade(tMs, 400, 5600, 700, 800);
+    var l1 = document.getElementById('l1');
+    l1.style.opacity = o1;
+    l1.style.transform = 'translateY(' + (1 - o1) * 14 + 'px)';
+    var p = Math.max(0, Math.min(1, (tMs - 400) / 5200));
+    document.getElementById('t1').style.transform = 'scaleX(' + p + ')';
+  };
+</script>
+</body>
+</html>

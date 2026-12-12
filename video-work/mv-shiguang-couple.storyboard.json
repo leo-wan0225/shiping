@@ -1,0 +1,77 @@
+{
+  "name": "shiguang-couple",
+  "brief": "以歌词《时光的岸上》为线索的24秒日系动画电影风情侣MV：黄昏长路独行—跨越海洋—黑夜思念—岸上离别留在你眼中",
+  "ratio": "9:16",
+  "defaults": { "duration": 6, "model": "Seedance 2.0 Mini" },
+  "compose": { "width": 720, "height": 1280, "fps": 30 },
+  "shots": [
+    {
+      "id": "shot-01",
+      "route": "doubao_i2v",
+      "prompt": "【角色/场景锁定】日系动画电影风格，新海诚式光影与浓烈蓝橙黄昏色调，细腻云层与光斑：一位短发黑发青年（白衬衫、深蓝外套、棕色帆布背包）在黄昏的蜿蜒山间公路上独行，远处晚霞铺满天空，路旁草浪起伏，电线杆剪影延伸向远方。【本段动作】青年迎着晚霞坚定前行，风拂动外套衣角与发丝，云层缓慢流动，光线由金橙渐沉向蓝紫。【运镜】航拍视角缓慢后拉上升，人物渐小，长路伸向霞光尽头。【声音】温柔钢琴与微风声，无对白。【画面】不出现任何文字、字幕、logo、水印。",
+      "duration": 6,
+      "images": [],
+      "firstFrame": null,
+      "lastFrame": null,
+      "model": "Seedance 2.0 Mini"
+    },
+    {
+      "id": "shot-02",
+      "route": "doubao_i2v",
+      "prompt": "【角色/场景锁定】日系动画电影风格，新海诚式光影：同一位短发黑发青年（白衬衫、深蓝外套、棕色帆布包）站在轮船甲板上，身前是一望无际的蔚蓝海洋，朝阳初升，海面波光粼粼，几只海鸟掠过，船舷白色栏杆入画。【本段动作】青年手扶栏杆眺望远方海平线，海风吹起衣角与发丝，一群海豚跃出海面，阳光逐渐洒满海面。【运镜】侧面中景缓慢环绕推近至青年眺望的侧脸特写，远景海天一线。【声音】海浪、海鸟鸣叫与弦乐渐起，无对白。【画面】不出现任何文字、字幕、logo、水印。",
+      "duration": 6,
+      "images": [],
+      "firstFrame": null,
+      "lastFrame": null,
+      "model": "Seedance 2.0 Mini"
+    },
+    {
+      "id": "shot-03",
+      "route": "doubao_i2v",
+      "prompt": "【角色/场景锁定】日系动画电影风格，新海诚式光影：同一位短发黑发青年（白衬衫、深蓝外套、棕色帆布包）在深夜小镇的暖黄路灯下驻足，手中捧着一张与一位黑长发少女的合照，夜空缀满繁星与淡淡银河，路灯光晕温暖，青年呼出淡淡白气。【本段动作】青年低头凝视手中合照，指尖轻抚照片中少女的脸庞，随后缓缓抬头望向星空，露出安心温柔的微笑，眼中映出星光。【运镜】从青年肩后缓慢推近至面部特写，再轻微上摇向星空。【声音】安静夜晚虫鸣与温柔钢琴，无对白。【画面】不出现任何文字、字幕、logo、水印。",
+      "duration": 6,
+      "images": [],
+      "firstFrame": null,
+      "lastFrame": null,
+      "model": "Seedance 2.0 Mini"
+    },
+    {
+      "id": "shot-04",
+      "route": "doubao_i2v",
+      "prompt": "【角色/场景锁定】日系动画电影风格，新海诚式光影：黎明的时光之岸渡口，天边透出暖金色晨光，海面平静泛着金光；黑长发少女（米色风衣、长围巾）与短发黑发青年（白衬衫、深蓝外套、帆布包）面对面站立，码头上来往行人化作半透明流动的光影虚影，象征时光中来了又走的人们。【本段动作】两人紧紧相拥后松开，少女伸手轻抚青年脸颊，两人相视微笑无需言语，随后青年提起行囊转身远行，少女留在原地，镜头特写少女眼眸，眼中清晰映出青年远去的背影与晨光。【运镜】中景双人相拥缓慢推近，结尾停在少女眼眸大特写。【声音】海浪轻拍、弦乐温暖收束，无对白。【画面】不出现任何文字、字幕、logo、水印。",
+      "duration": 6,
+      "images": [],
+      "firstFrame": null,
+      "lastFrame": null,
+      "model": "Seedance 2.0 Mini"
+    },
+    {
+      "id": "ov-01",
+      "route": "frontend",
+      "html": "D:\\ideaspace\\shiping\\video-work\\ov-shiguang-couple\\ov-01.html",
+      "duration": 6,
+      "overlayOn": "shot-01"
+    },
+    {
+      "id": "ov-02",
+      "route": "frontend",
+      "html": "D:\\ideaspace\\shiping\\video-work\\ov-shiguang-couple\\ov-02.html",
+      "duration": 6,
+      "overlayOn": "shot-02"
+    },
+    {
+      "id": "ov-03",
+      "route": "frontend",
+      "html": "D:\\ideaspace\\shiping\\video-work\\ov-shiguang-couple\\ov-03.html",
+      "duration": 6,
+      "overlayOn": "shot-03"
+    },
+    {
+      "id": "ov-04",
+      "route": "frontend",
+      "html": "D:\\ideaspace\\shiping\\video-work\\ov-shiguang-couple\\ov-04.html",
+      "duration": 6,
+      "overlayOn": "shot-04"
+    }
+  ]
+}

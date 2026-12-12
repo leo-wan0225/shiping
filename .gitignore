@@ -1,0 +1,25 @@
+# 依赖
+node_modules/
+
+# IDE
+.idea/
+.opencode/
+
+# ZCode 本地会话配置（含本机绝对路径）
+.zcode/
+
+# 工具与运行时产物：ffmpeg 二进制、chrome-profile（含浏览器登录 cookie）、缓存、临时文件
+tools/
+
+# 视频生成产物（几百 MB 的片段/帧图/缩略图/日志）
+video-work/*
+# 白名单：有复用价值的小文件
+!video-work/scripts/
+!video-work/ov-*/
+!video-work/*.storyboard.json
+!video-work/NOTE.md
+!video-work/README.md
+
+# 日志与临时文件
+*.log
+*.tmp

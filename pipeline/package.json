@@ -1,0 +1,19 @@
+{
+  "name": "video-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Creative brief -> storyboard -> doubao / frontend shots -> merged video (CLI + MCP server)",
+  "bin": {
+    "video-pipeline": "./cli.js",
+    "video-pipeline-mcp": "./mcp-server.js"
+  },
+  "scripts": {
+    "mcp": "node mcp-server.js",
+    "test:mcp": "node test/mcp-smoke.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "playwright-core": "^1.58.2",
+    "zod": "^3.25.76"
+  }
+}

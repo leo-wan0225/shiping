@@ -1,0 +1,68 @@
+# video-pipeline
+
+创意短视频生产流水线：**创意 → 分镜脚本（storyboard.json）→ 逐镜头生成（前端渲染 / 豆包文生·图生视频）→ 尾帧接力 → 合并成片**。
+
+ZCode 侧通过 workspace MCP server `video-pipeline`（`.zcode/config.json`）自动加载；`/video` 命令与 `video-pipeline` skill 描述完整工作流。本文件面向直接使用 CLI / 排障的场景。
+
+## 目录
+
+```
+pipeline/
+├── cli.js            # CLI（全部 JSON 输出）
+├── mcp-server.js     # MCP stdio server（9 个工具）
+├── lib/
+│   ├── env.js        # D 盘路径约束（TEMP/CACHE/JOBS 全在项目内）
+│   ├── ffmpeg.js     # 探测/取帧/归一化拼接/PNG序列叠层
+│   ├── jobs.js       # 任务状态（断点续跑）
+│   ├── schema.js     # storyboard zod schema + 额度估算
+│   ├── runner.js     # 分镜执行/接力/合成
+│   ├── doubao/
+│   │   ├── chrome.js   # 调试 Chrome(9222) 会话
+│   │   ├── video.js    # 文生+图生视频（上传图/模型/滑块/确认卡）
+│   │   ├── image.js    # 图片生成（Seedream 5.5 新入口）
+│   │   └── download.js # 带 Cookie 下载
+│   └── frontend/renderer.js  # HTML→逐帧→MP4（__seek 契约）
+└── test/             # 冒烟脚本（mcp-smoke / schema-check / mini-server）
+```
+
+产物：`video-work/jobs/<时间戳-任务名>/`（storyboard.json、state.json、clips/、frames/、work/、logs/、final.mp4）。
+
+## 快速开始（CLI）
+
+```bash
+node pipeline/cli.js plan <storyboard.json>          # 建任务，返回额度与缺图清单
+node pipeline/cli.js run  <jobDir> [--only <shotId>] # 顺序执行（可只跑一个镜头）
+node pipeline/cli.js compose <jobDir>                # 合并成片
+node pipeline/cli.js resume <jobDir> <shotId>        # 超时镜头恢复下载
+node pipeline/cli.js status <jobDir>
+node pipeline/cli.js render-frontend --html x.html --out x.mp4 [--webm --transparent ...]
+node pipeline/cli.js image --prompt "..." --out-dir ...
+node pipeline/cli.js frame <video> --last --out tail.png
+```
+
+前端模板契约：暴露 `window.__seek(tMs)` 同步渲染任意毫秒画面（首选）；或仅用 rAF 驱动动画（渲染器注入虚拟时钟）。禁止 CSS animation/transition。
+
+## 关键事实
+
+- **豆包图生视频（已实测）**：网页端无首尾帧开关；实现方式 = 隐藏 `input[type=file]` 上传图片（≤4 张）+ 提示词描述角色（`composeImageRolePrompt` 自动拼「第1张图片是视频的首帧…」，实测首帧生效）。角色：`first`/`last`/`ref`。上传中发送会被吞，pipeline 等上传完成（mask 消失）再继续。
+- **尾帧接力**：shot 设 `firstFrame:{from:'prev',frame:'last'}`，runner 自动取上一镜头视频尾帧（JPEG，上传更快）作首帧。
+- **比例**：shot.ratio > storyboard.ratio > 按首帧图自动推断 > 9:16；`"自动"` 表示跟随豆包。
+- **模型**：Seedance 2.0 Mini（默认 1x）/2.0 Fast(1x)/2.0(2x)/2.5 Flash(2x)/2.5(5x)；时长滑块 4–15s 逐秒。
+- **失败语义**：提交后任何失败都返回 `resumeUrl`（submitted:true），用 resume 恢复，**不要重新生成**；串行锁 `tools/tmp/doubao.lock`（心跳 10 分钟，死进程可接管），并发任务返回 DOUBAO_BUSY。
+- **目检产物**：每条片段自动产出 `frames/<id>-first.jpg`、`<id>-last.jpg`、`<id>-sheet.jpg`（3x2 拼板）；合成后有 `final-sheet.jpg`。
+- **图片生成（已实测）**：走首页「图片生成」技能（Seedream 5.5），`generate_image` 工具 / CLI `image`；中文提示词建议 `--prompt-file`（Git Bash 命令行中文会被包装层截断）。
+- **合成**：归一化（尺寸/帧率/SAR/静音轨补齐）→ concat demuxer；叠层用 PNG 序列（alpha 可靠）。本机 gyan essentials 构建 libvpx（VP8/VP9）**不支持 alpha 编码**，webm 输出不带透明通道，仅供预览。
+- **水印**：豆包生成 MP4 与图片均带"豆包AI生成"水印，暂无去水印方案。
+- **路径红线**：所有临时/缓存/产物只在 D 盘项目内（`tools/tmp`、`tools/cache`、`video-work/`）；`lib/env.js` 在进程级强制 TEMP/TMP 指向 `tools/tmp`。
+
+## 一次性准备
+
+1. 调试 Chrome 已配置（`tools/chrome-profile`，端口 9222）：`node pipeline/lib/doubao/chrome.js` 不直接跑；首次使用运行 `node .opencode/skills/doubao-skills/scripts/ensure_chrome.js` 并在该 Chrome 登录豆包（会话持久复用）。
+2. npm 依赖已装在 `pipeline/node_modules`（sdk/playwright-core/zod@3.25——zod 必须 v3.25 与 SDK 同实例，v4 会崩）。
+
+## 冒烟
+
+```bash
+node pipeline/test/mcp-smoke.js     # MCP stdio 全链路（listTools/validate/plan/extract_frame/status）
+node pipeline/test/schema-check.js  # schema 解析
+```
