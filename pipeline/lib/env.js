@@ -19,8 +19,6 @@ const CHROME_EXE = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const CHROME_PROFILE_DIR = path.join(TOOLS_DIR, 'chrome-profile');
 const PLAYWRIGHT_BROWSERS_PATH = path.join(CACHE_DIR, 'playwright');
 const CDP_URL = process.env.DOUBAO_CDP_URL || 'http://127.0.0.1:9222';
-// 复用已有 doubao-skills 的 playwright（含 node_modules），避免重复安装
-const DOUBAO_SCRIPTS = path.join(PROJECT_ROOT, '.opencode', 'skills', 'doubao-skills', 'scripts');
 
 function assertOnD(p, label) {
   const s = String(p);
@@ -99,6 +97,6 @@ function ensureDir(dir) {
 module.exports = {
   PROJECT_ROOT, TOOLS_DIR, TMP_DIR, CACHE_DIR, WORK_DIR, JOBS_DIR, RAW_DIR,
   FFMPEG_BIN, FFPROBE_BIN, CHROME_EXE, CHROME_PROFILE_DIR, PLAYWRIGHT_BROWSERS_PATH,
-  CDP_URL, DOUBAO_SCRIPTS,
+  CDP_URL,
   assertOnD, setupProcessEnv, timestampForName, slugify, newJobDir, safeProjectPath, ensureDir,
 };

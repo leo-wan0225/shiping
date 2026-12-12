@@ -57,7 +57,7 @@ node pipeline/cli.js frame <video> --last --out tail.png
 
 ## 一次性准备
 
-1. 调试 Chrome 已配置（`tools/chrome-profile`，端口 9222）：`node pipeline/lib/doubao/chrome.js` 不直接跑；首次使用运行 `node .opencode/skills/doubao-skills/scripts/ensure_chrome.js` 并在该 Chrome 登录豆包（会话持久复用）。
+1. 调试 Chrome 已配置（`tools/chrome-profile`，端口 9222）：首次使用运行 `node pipeline/lib/doubao/chrome.js` 里的流程（或任一生成命令，会自动启动 Chrome），并在弹出的 Chrome 窗口中登录豆包——登录态存在该 profile 里，之后持久复用。
 2. npm 依赖已装在 `pipeline/node_modules`（sdk/playwright-core/zod@3.25——zod 必须 v3.25 与 SDK 同实例，v4 会崩）。
 
 ## 冒烟
