@@ -19,6 +19,8 @@ const CHROME_EXE = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const CHROME_PROFILE_DIR = path.join(TOOLS_DIR, 'chrome-profile');
 const PLAYWRIGHT_BROWSERS_PATH = path.join(CACHE_DIR, 'playwright');
 const CDP_URL = process.env.DOUBAO_CDP_URL || 'http://127.0.0.1:9222';
+// inpaint 后处理（去水印）外部命令：未配置时相关后端不可用（不进 setupProcessEnv 强制检查）
+const IOPAINT_BIN = process.env.IOPAINT_BIN || '';
 
 function assertOnD(p, label) {
   const s = String(p);
@@ -97,6 +99,6 @@ function ensureDir(dir) {
 module.exports = {
   PROJECT_ROOT, TOOLS_DIR, TMP_DIR, CACHE_DIR, WORK_DIR, JOBS_DIR, RAW_DIR,
   FFMPEG_BIN, FFPROBE_BIN, CHROME_EXE, CHROME_PROFILE_DIR, PLAYWRIGHT_BROWSERS_PATH,
-  CDP_URL,
+  CDP_URL, IOPAINT_BIN,
   assertOnD, setupProcessEnv, timestampForName, slugify, newJobDir, safeProjectPath, ensureDir,
 };

@@ -8,6 +8,7 @@ const path = require('path');
 const { ensureDir } = require('./env');
 const jobs = require('./jobs');
 const ff = require('./ffmpeg');
+const postprocess = require('./postprocess');
 const doubaoVideo = require('./doubao/video');
 const { renderClip } = require('./frontend/renderer');
 const { resolveShotRatio } = require('./schema');
@@ -161,8 +162,47 @@ async function runShot(job, shot, prevShotRec = null) {
 }
 
 /**
+ * 对已完成的片段执行 shot.postprocess 配置的后处理（去水印）。
+ * 成功：clipPath 指向 clean 版，原片段存 sourceClipPath，接力帧从 clean 版重抽。
+ * 失败：status 保持 done（避免重跑触发重新生成耗额度），错误记 postprocessError，可重试。
+ */
+async function doPostprocess(job, shot) {
+  const { jobDir, state } = job;
+  const rec = state.shots[shot.id];
+  const srcClip = (rec.sourceClipPath && fs.existsSync(rec.sourceClipPath)) ? rec.sourceClipPath : rec.clipPath;
+  jobs.recordShot(state, shot.id, { status: 'running', message: 'postprocess running', pid: process.pid });
+  jobs.saveState(jobDir, state);
+  try {
+    const r = await postprocess.applyPostprocess(job, shot, srcClip, { log: (m) => log(jobDir, shot.id, m) });
+    if (!r || !r.outFile || !fs.existsSync(r.outFile)) throw new Error(`后处理未产出 clean 片段 (${r && r.backend})`);
+    const probe = await ff.probe(r.outFile).catch(() => rec.probe);
+    const frames = await extractShotFrames(job, shot.id, r.outFile).catch(() => rec.frames);
+    jobs.recordShot(state, shot.id, {
+      status: 'done',
+      message: null,
+      postprocessError: null,
+      clipPath: r.outFile,
+      sourceClipPath: srcClip,
+      postprocessDone: true,
+      postprocess: { backend: r.backend, at: new Date().toISOString() },
+      probe,
+      frames,
+    });
+    jobs.saveState(jobDir, state);
+    log(jobDir, shot.id, `后处理完成 (${r.backend}): ${r.outFile}`);
+    return true;
+  } catch (e) {
+    jobs.recordShot(state, shot.id, { status: 'done', postprocessError: e.message, message: `后处理失败: ${e.message}` });
+    jobs.saveState(jobDir, state);
+    log(jobDir, shot.id, `后处理失败: ${e.message}`);
+    return false;
+  }
+}
+
+/**
  * 按分镜顺序执行：主轨镜头按顺序（豆包严格串行），叠层镜头排在其后。
  * only: 只跑指定镜头；force: 只在 only 时生效，忽略其已完成状态强制重跑。
+ * 已生成但配置了 postprocess 且未处理的镜头只跑后处理，不重新生成。
  */
 async function runJob(jobDirOrJob, { only = null, compose = true, force = false } = {}) {
   const job = typeof jobDirOrJob === 'string' ? jobs.loadJob(jobDirOrJob) : jobDirOrJob;
@@ -182,15 +222,23 @@ async function runJob(jobDirOrJob, { only = null, compose = true, force = false 
   for (const shot of ordered) {
     const isMain = !shot.overlayOn;
     const rec = state.shots[shot.id];
-    const isDone = !!(rec && rec.status === 'done' && rec.clipPath && fs.existsSync(rec.clipPath));
-    if (only ? shot.id !== only : isDone) {
-      if (isMain && isDone) prevRec = rec;
+    const generated = !!(rec && rec.status === 'done' && rec.clipPath && fs.existsSync(rec.clipPath));
+    const ppPending = generated && !!shot.postprocess && !rec.postprocessDone;
+    if (only ? shot.id !== only : (generated && !ppPending)) {
+      if (isMain && generated) prevRec = rec;
+      continue;
+    }
+    if (generated && ppPending) {
+      ran++;
+      if (!(await doPostprocess(job, shot))) { failed++; break; }
+      if (isMain) prevRec = state.shots[shot.id];
       continue;
     }
     ran++;
     const r = await runShot(job, shot, prevRec);
     if (r.status === 'done') {
-      if (isMain) prevRec = r;
+      if (shot.postprocess && !(await doPostprocess(job, shot))) { failed++; break; }
+      if (isMain) prevRec = state.shots[shot.id];
     } else {
       failed++;
       break; // 后续镜头可能依赖本镜头的接力帧，停下等待处理
@@ -293,6 +341,8 @@ async function resumeShot(jobDirOrJob, shotId) {
     const probe = await ff.probe(result.localPaths.videoPath);
     const frames = await extractShotFrames(job, shotId, result.localPaths.videoPath);
     jobs.recordShot(state, shotId, { status: 'done', shotId, clipPath: result.localPaths.videoPath, resumeUrl: result.resumeUrl, probe, frames, meta: { ...(rec.meta || {}), resumed: true } });
+    jobs.saveState(jobDir, state);
+    if (shot.postprocess) await doPostprocess(job, shot);
   } else {
     jobs.recordShot(state, shotId, { status: 'failed', error: result.error, message: result.message, resumeUrl: result.resumeUrl || rec.resumeUrl });
   }
@@ -300,4 +350,4 @@ async function resumeShot(jobDirOrJob, shotId) {
   return result;
 }
 
-module.exports = { runJob, runShot, composeJob, resumeShot, resolveShotImages, extractShotFrames };
+module.exports = { runJob, runShot, composeJob, resumeShot, doPostprocess, resolveShotImages, extractShotFrames };

@@ -206,9 +206,48 @@ async function framesToTransparentWebm(framesDir, outFile, { fps = 30 } = {}) {
   return outFile;
 }
 
+/** 全量抽帧（逐帧后处理用）：命名与 framesToMp4/overlayClip 对称，从 frame-000000.png 起 */
+async function extractFrameSequence(videoFile, framesDir) {
+  ensureDir(framesDir);
+  await run(FFMPEG_BIN, ['-y', '-i', videoFile, '-map', '0:v:0', '-start_number', '0', path.join(framesDir, 'frame-%06d.png')]);
+  if (!fs.existsSync(path.join(framesDir, 'frame-000000.png'))) throw new Error(`抽帧失败: ${videoFile}`);
+  return framesDir;
+}
+
+/** 给无音轨视频回灌音轨（视频流直拷，仅重编码音频） */
+async function muxAudio(videoNoAudio, audioSrc, outFile) {
+  ensureDir(path.dirname(outFile));
+  await run(FFMPEG_BIN, [
+    '-y', '-i', videoNoAudio, '-i', audioSrc,
+    '-map', '0:v:0', '-map', '1:a:0?',
+    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k',
+    '-shortest', outFile,
+  ]);
+  return outFile;
+}
+
+/**
+ * 生成 inpaint 用 mask：黑底 + region 白色填充（白色 = 需去除区域）。
+ * region 坐标为画面百分比 0~100；mask 对整段生效（时间段问题由 backend 层处理）。
+ */
+async function makeMask(width, height, regions, outPng) {
+  ensureDir(path.dirname(outPng));
+  const vf = (regions || []).map((r) => {
+    const x = Math.max(0, Math.min(width - 2, Math.round((r.x / 100) * width)));
+    const y = Math.max(0, Math.min(height - 2, Math.round((r.y / 100) * height)));
+    const w = Math.max(2, Math.min(width - x, Math.round((r.w / 100) * width)));
+    const h = Math.max(2, Math.min(height - y, Math.round((r.h / 100) * height)));
+    return `drawbox=x=${x}:y=${y}:w=${w}:h=${h}:color=white:t=fill`;
+  }).join(',') || 'null';
+  await run(FFMPEG_BIN, ['-y', '-f', 'lavfi', '-i', `color=black:s=${width}x${height}`, '-frames:v', '1', '-update', '1', '-vf', vf, outPng]);
+  if (!fs.existsSync(outPng)) throw new Error(`mask 生成失败: ${outPng}`);
+  return outPng;
+}
+
 module.exports = {
   run, probe, parseFps, even,
   lastFrame, firstFrame, frameAt, contactSheet,
   normalizeForConcat, concatClips, mergeClips, overlayClip,
   framesToMp4, framesToTransparentWebm,
+  extractFrameSequence, muxAudio, makeMask,
 };

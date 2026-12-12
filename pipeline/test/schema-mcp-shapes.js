@@ -17,13 +17,26 @@ const shotShape = {
   lastFrame: z.object({ path: z.string() }).optional(),
   html: z.string().optional(),
   overlayOn: z.string().optional(),
+  postprocess: z.object({
+    backend: z.enum(['delogo', 'inpaint']).default('delogo'),
+    regions: z.array(z.object({
+      x: z.number().min(0).max(100),
+      y: z.number().min(0).max(100),
+      w: z.number().min(0).max(100),
+      h: z.number().min(0).max(100),
+      from: z.number().min(0).optional(),
+      to: z.number().min(0).optional(),
+    })).max(4).default([]),
+    maskPath: z.string().optional(),
+    model: z.string().optional(),
+  }).optional(),
 };
 
 const sbShape = z.object({
   name: z.string(), brief: z.string().optional(), ratio: z.string().optional(),
   defaults: z.object({ duration: z.number().optional(), model: z.string().optional() }).optional(),
   compose: z.object({ width: z.number().optional(), height: z.number().optional(), fps: z.number().optional() }).optional(),
-  shots: z.array(shotShape).min(1),
+  shots: z.array(z.object(shotShape)).min(1),
 });
 
 const sb = {

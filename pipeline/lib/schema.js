@@ -12,6 +12,7 @@
  *   firstFrame: { from: 'prev', frame: 'last'|'first' } 或 { path } —— 接力上一镜画面
  *   lastFrame: { path }
  *   html（frontend 模板路径）；overlayOn: <shotId> 时该 frontend 片段作为透明叠层
+ *   postprocess（可选）：去水印后处理 { backend: delogo|inpaint, regions:[{x,y,w,h,from?,to?}], maskPath, model }
  */
 const { z } = require('zod');
 const path = require('path');
@@ -29,6 +30,21 @@ const frameRef = z.union([
   z.object({ path: z.string().min(1) }),
 ]);
 
+/** 镜头后处理（去水印）：region 坐标为画面百分比 0~100，from/to 秒（仅 delogo 的时间段限定） */
+const postprocessSchema = z.object({
+  backend: z.enum(['delogo', 'inpaint']).default('delogo'),
+  regions: z.array(z.object({
+    x: z.number().min(0).max(100),
+    y: z.number().min(0).max(100),
+    w: z.number().min(0).max(100),
+    h: z.number().min(0).max(100),
+    from: z.number().min(0).optional(),
+    to: z.number().min(0).optional(),
+  })).max(4).default([]),
+  maskPath: z.string().optional().nullable().default(null),
+  model: z.string().optional(),
+}).optional().nullable().default(null);
+
 const shotSchema = z.object({
   id: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/, 'id 只能含字母数字-_'),
   route: z.enum(['doubao_t2v', 'doubao_i2v', 'frontend']),
@@ -41,12 +57,27 @@ const shotSchema = z.object({
   lastFrame: frameRef.optional().nullable().default(null),
   html: z.string().optional(),
   overlayOn: z.string().optional().nullable().default(null),
+  postprocess: postprocessSchema,
 }).superRefine((s, ctx) => {
   if (s.route === 'frontend') {
     if (!s.html) ctx.addIssue({ code: 'custom', message: 'frontend 镜头需要 html 模板路径' });
   } else {
     if (!s.prompt || !s.prompt.trim()) ctx.addIssue({ code: 'custom', message: `${s.id}: 豆包镜头需要 prompt` });
     if (s.duration < 4 || s.duration > 15) ctx.addIssue({ code: 'custom', message: `${s.id}: 豆包时长仅支持 4~15 秒` });
+  }
+  if (s.postprocess) {
+    const pp = s.postprocess;
+    if (!(pp.regions || []).length && !pp.maskPath) {
+      ctx.addIssue({ code: 'custom', message: `${s.id}: postprocess 需要 regions 或 maskPath` });
+    }
+    if (pp.backend === 'delogo' && !(pp.regions || []).length) {
+      ctx.addIssue({ code: 'custom', message: `${s.id}: delogo 后端需要 regions` });
+    }
+    for (const r of pp.regions || []) {
+      if (r.from != null && r.to != null && r.to <= r.from) {
+        ctx.addIssue({ code: 'custom', message: `${s.id}: postprocess region 的 to 必须大于 from` });
+      }
+    }
   }
   const roles = (s.images || []).map((i) => i.role);
   const firstCount = roles.filter((r) => r === 'first').length;
@@ -91,6 +122,7 @@ function parseStoryboard(raw, baseDir = PROJECT_ROOT) {
     for (const img of shot.images || []) img.path = safeProjectPath(img.path, baseDir);
     if (shot.firstFrame && shot.firstFrame.path) shot.firstFrame.path = safeProjectPath(shot.firstFrame.path, baseDir);
     if (shot.lastFrame && shot.lastFrame.path) shot.lastFrame.path = safeProjectPath(shot.lastFrame.path, baseDir);
+    if (shot.postprocess && shot.postprocess.maskPath) shot.postprocess.maskPath = safeProjectPath(shot.postprocess.maskPath, baseDir);
   }
   // 应用 defaults（比例留到运行时按首帧图解析）
   for (const shot of parsed.shots) {

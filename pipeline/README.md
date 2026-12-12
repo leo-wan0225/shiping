@@ -9,13 +9,14 @@ ZCode 侧通过 workspace MCP server `video-pipeline`（`.zcode/config.json`）�
 ```
 pipeline/
 ├── cli.js            # CLI（全部 JSON 输出）
-├── mcp-server.js     # MCP stdio server（9 个工具）
+├── mcp-server.js     # MCP stdio server（10 个工具）
 ├── lib/
 │   ├── env.js        # D 盘路径约束（TEMP/CACHE/JOBS 全在项目内）
 │   ├── ffmpeg.js     # 探测/取帧/归一化拼接/PNG序列叠层
 │   ├── jobs.js       # 任务状态（断点续跑）
 │   ├── schema.js     # storyboard zod schema + 额度估算
 │   ├── runner.js     # 分镜执行/接力/合成
+│   ├── postprocess.js # 镜头去水印后处理（delogo/inpaint backend 分发）
 │   ├── doubao/
 │   │   ├── chrome.js   # 调试 Chrome(9222) 会话
 │   │   ├── video.js    # 文生+图生视频（上传图/模型/滑块/确认卡）
@@ -34,6 +35,7 @@ node pipeline/cli.js plan <storyboard.json>          # 建任务，返回额度�
 node pipeline/cli.js run  <jobDir> [--only <shotId>] # 顺序执行（可只跑一个镜头）
 node pipeline/cli.js compose <jobDir>                # 合并成片
 node pipeline/cli.js resume <jobDir> <shotId>        # 超时镜头恢复下载
+node pipeline/cli.js postprocess <jobDir> [shotId]   # 去水印后处理（需 storyboard 配 postprocess）
 node pipeline/cli.js status <jobDir>
 node pipeline/cli.js render-frontend --html x.html --out x.mp4 [--webm --transparent ...]
 node pipeline/cli.js image --prompt "..." --out-dir ...
@@ -52,8 +54,43 @@ node pipeline/cli.js frame <video> --last --out tail.png
 - **目检产物**：每条片段自动产出 `frames/<id>-first.jpg`、`<id>-last.jpg`、`<id>-sheet.jpg`（3x2 拼板）；合成后有 `final-sheet.jpg`。
 - **图片生成（已实测）**：走首页「图片生成」技能（Seedream 5.5），`generate_image` 工具 / CLI `image`；中文提示词建议 `--prompt-file`（Git Bash 命令行中文会被包装层截断）。
 - **合成**：归一化（尺寸/帧率/SAR/静音轨补齐）→ concat demuxer；叠层用 PNG 序列（alpha 可靠）。本机 gyan essentials 构建 libvpx（VP8/VP9）**不支持 alpha 编码**，webm 输出不带透明通道，仅供预览。
-- **水印**：豆包生成 MP4 与图片均带"豆包AI生成"水印，暂无去水印方案。
+- **水印**：豆包生成 MP4 与图片均带"豆包AI生成"水印；视频片段可用 shot.postprocess 去水印（见下节），图片无后处理。
 - **路径红线**：所有临时/缓存/产物只在 D 盘项目内（`tools/tmp`、`tools/cache`、`video-work/`）；`lib/env.js` 在进程级强制 TEMP/TMP 指向 `tools/tmp`。
+
+## 去水印后处理
+
+storyboard 的 shot 可选 `postprocess` 字段；`run` 在镜头生成后自动执行，也可 `postprocess <jobDir> [shotId] [--force]` / MCP `postprocess_shot` 手动触发（对已交付任务补去水印）。产物 `clips/<shotId>.clean.mp4`，state 的 `clipPath` 随之指向 clean 版（原片段存 `sourceClipPath`），compose 无感知。
+
+```jsonc
+// shot 里加：
+"postprocess": {
+  "backend": "delogo",                    // delogo（默认，零依赖）| inpaint（质量档，需 IOPAINT_BIN）
+  "regions": [                            // 水印位置，画面百分比 0~100，最多 4 个
+    { "x": 80, "y": 2, "w": 18, "h": 8 }  // 末尾一瞬才出现的残影可加 from/to（秒，仅 delogo）
+  ],
+  "maskPath": "video-work/xx/mask.png",   // 可选：自定义 mask 图（白=去除，须与片段同尺寸；inpaint 用）
+  "model": "lama",                        // 可选：inpaint 模型名
+  "command": "run --model={model} ..."    // 可选：覆盖外部命令模板（占位符 {frame}/{mask}/{outDir}/{model}，结果须以同名写入 {outDir}）
+}
+```
+
+- **坐标确认**：`node pipeline/cli.js frame clips/<id>.mp4 --out wm.png` 抽帧目检水印位置，换算成百分比。
+- **delogo**：ffmpeg 内置滤镜单趟重编码（音轨直拷），固定位置半透明 logo + 平缓背景效果最好；CPU 秒级完成。
+- **inpaint**：抽帧 → mask（regions 生成或 maskPath）→ 逐帧调 IOPaint → 回帧 → 音轨回灌。任意背景质量最好，但 CPU 逐帧约 1~2s/帧（5s/30fps 镜头 ≈ 2~5 分钟）。
+- **失败语义**：后处理失败不阻塞交付——status 保持 done（clipPath 仍为带水印原片），错误记 `postprocessError`，修好配置后重跑 `postprocess` 只补后处理、不重新生成（不耗豆包额度）。
+
+### IOPaint 安装（可选，启用 inpaint 后端）
+
+```bash
+pip install iopaint                     # CPU 版即够（自动装 PyTorch CPU，约 2GB）
+# 缓存收敛到 D 盘（红线：禁止写 C 盘）—— 加到环境变量：
+setx HF_HOME  D:\ideaspace\shiping\tools\cache\hf
+setx TORCH_HOME D:\ideaspace\shiping\tools\cache\torch
+# 验证并拿到可执行路径（setx 后新开终端生效）：
+iopaint --help
+```
+
+然后把可执行文件路径设为环境变量 `IOPAINT_BIN`（如 `C:\Python311\Scripts\iopaint.exe`，或建 `tools/iopaint/` 目录放进去），`postprocess` 模块惰性解析，未配置时选 inpaint backend 会报指引导向错误。
 
 ## 多 harness 集成
 

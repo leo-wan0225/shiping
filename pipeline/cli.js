@@ -7,6 +7,7 @@
  *   run     <jobDir> [--only <id>] [--no-compose]  顺序执行 pending 镜头（可断点续跑）
  *   compose <jobDir>                               合并成片
  *   resume  <jobDir> <shotId>                      用 resumeUrl 恢复超时镜头的下载
+ *   postprocess <jobDir> [shotId] [--force]        去水印后处理（无 shotId 处理所有配置了 postprocess 的已完成镜头）
  *   status  <jobDir>                               任务状态
  *   frame   <video> [--last|--first|--at <t>] --out <png>   取帧
  *   image   --prompt "..." [--ratio 9:16] [--ref <img>] --out-dir <dir> [--base-name x] [--timeout-ms 180000]
@@ -31,6 +32,10 @@ function argValue(flag, argv) {
   return i !== -1 && argv[i + 1] ? argv[i + 1] : null;
 }
 function hasFlag(flag, argv) { return argv.includes(flag); }
+function stateDone(state, shotId) {
+  const rec = state.shots[shotId];
+  return !!(rec && rec.status === 'done' && rec.clipPath);
+}
 
 async function main() {
   const [, , cmd, ...rest] = process.argv;
@@ -65,6 +70,29 @@ async function main() {
       if (!jobDir || !shotId) throw new Error('用法: resume <jobDir> <shotId>');
       const r = await runner.resumeShot(jobs.loadJob(jobDir), shotId);
       out(r);
+      break;
+    }
+    case 'postprocess': {
+      const jobDir = rest[0];
+      const shotId = rest[1] && !rest[1].startsWith('--') ? rest[1] : null;
+      if (!jobDir) throw new Error('用法: postprocess <jobDir> [shotId] [--force]');
+      const job = jobs.loadJob(jobDir);
+      const targets = shotId
+        ? job.storyboard.shots.filter((s) => s.id === shotId)
+        : job.storyboard.shots.filter((s) => s.postprocess && stateDone(job.state, s.id));
+      if (shotId && !targets.length) throw new Error(`shot 不存在: ${shotId}`);
+      if (!targets.length) throw new Error('没有配置了 postprocess 且已完成的镜头');
+      if (hasFlag('--force', rest)) {
+        for (const s of targets) delete job.state.shots[s.id]?.postprocessDone;
+      }
+      const results = [];
+      for (const s of targets) {
+        const rec = job.state.shots[s.id];
+        if (!rec || !rec.clipPath) { results.push({ shotId: s.id, success: false, error: '镜头未完成，无 clipPath' }); continue; }
+        const ok = await runner.doPostprocess(job, s);
+        results.push({ shotId: s.id, success: ok, error: job.state.shots[s.id].postprocessError || null });
+      }
+      out({ success: results.every((r) => r.success), results });
       break;
     }
     case 'status': {
@@ -124,7 +152,7 @@ async function main() {
       break;
     }
     default:
-      out({ success: false, error: '未知命令', usage: ['plan', 'run', 'compose', 'resume', 'status', 'frame', 'image', 'render-frontend'] });
+      out({ success: false, error: '未知命令', usage: ['plan', 'run', 'compose', 'resume', 'postprocess', 'status', 'frame', 'image', 'render-frontend'] });
       process.exit(1);
   }
 }

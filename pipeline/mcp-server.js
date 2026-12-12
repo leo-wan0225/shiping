@@ -7,6 +7,7 @@
  *   plan_job           — 校验分镜并创建任务目录
  *   run_shot           — 执行单个镜头（inline 或 background；豆包生成耗时 1~20 分钟，建议 background）
  *   resume_shot        — 超时镜头用 resumeUrl 恢复下载（不重复消耗额度）
+ *   postprocess_shot   — 镜头去水印后处理（delogo/inpaint backend，见 shot.postprocess 配置）
  *   compose_job        — 合并成片（含叠层）
  *   job_status         — 任务状态
  *   generate_image     — 豆包文生图/图生图（Seedream 5.5，可作为首帧素材）
@@ -62,6 +63,19 @@ const shotShape = {
   lastFrame: z.object({ path: z.string() }).optional(),
   html: z.string().optional(),
   overlayOn: z.string().optional(),
+  postprocess: z.object({
+    backend: z.enum(['delogo', 'inpaint']).default('delogo'),
+    regions: z.array(z.object({
+      x: z.number().min(0).max(100),
+      y: z.number().min(0).max(100),
+      w: z.number().min(0).max(100),
+      h: z.number().min(0).max(100),
+      from: z.number().min(0).optional(),
+      to: z.number().min(0).optional(),
+    })).max(4).default([]),
+    maskPath: z.string().optional(),
+    model: z.string().optional(),
+  }).optional(),
 };
 
 server.registerTool('validate_storyboard', {
@@ -151,6 +165,40 @@ server.registerTool('resume_shot', {
     const abs = safeProjectPath(jobDir);
     const r = await runner.resumeShot(jobs.loadJob(abs), shotId);
     return text(r);
+  } catch (e) {
+    return text({ success: false, error: e.message });
+  }
+});
+
+server.registerTool('postprocess_shot', {
+  title: '镜头去水印后处理',
+  description: '按 shot.postprocess 配置对已完成片段去水印（backend: delogo 快速直通 / inpaint 抽帧走 LaMa，需配置 IOPAINT_BIN）。产物 clips/<shotId>.clean.mp4，state 的 clipPath 随之更新。inpaint CPU 逐帧较慢，建议 background=true。',
+  inputSchema: {
+    jobDir: z.string(),
+    shotId: z.string().optional().describe('省略时处理所有配置了 postprocess 且已完成的镜头'),
+    background: z.boolean().default(false),
+    force: z.boolean().default(false).describe('忽略 postprocessDone 重跑'),
+  },
+}, async ({ jobDir, shotId, background, force }) => {
+  try {
+    const abs = safeProjectPath(jobDir);
+    const job = jobs.loadJob(abs);
+    if (shotId && !job.storyboard.shots.some((s) => s.id === shotId)) return text({ success: false, error: `shot 不存在: ${shotId}` });
+    if (background) {
+      const args = ['postprocess', abs, ...(shotId ? [shotId] : []), ...(force ? ['--force'] : [])];
+      const pid = spawnBackground(args, path.join(abs, 'logs', `postprocess${shotId ? `-${shotId}` : ''}.log`));
+      return text({ success: true, started: true, pid, jobDir: abs, shotId: shotId || '(all)', pollWith: 'job_status' });
+    }
+    const targets = shotId
+      ? job.storyboard.shots.filter((s) => s.id === shotId)
+      : job.storyboard.shots.filter((s) => s.postprocess && job.state.shots[s.id] && job.state.shots[s.id].status === 'done' && job.state.shots[s.id].clipPath);
+    if (force) for (const s of targets) { if (job.state.shots[s.id]) delete job.state.shots[s.id].postprocessDone; }
+    const results = [];
+    for (const s of targets) {
+      const ok = await runner.doPostprocess(job, s);
+      results.push({ shotId: s.id, success: ok, error: job.state.shots[s.id].postprocessError || null });
+    }
+    return text({ success: results.length > 0 && results.every((r) => r.success), results });
   } catch (e) {
     return text({ success: false, error: e.message });
   }
