@@ -5,8 +5,10 @@ node_modules/
 .idea/
 .opencode/
 
-# ZCode 本地会话配置（含本机绝对路径）
-.zcode/
+# ZCode 本地配置：config.json（含本机绝对路径）与会话 plans 忽略；工作流文档（skill/命令）入库
+.zcode/*
+!.zcode/skills/
+!.zcode/commands/
 
 # 工具与运行时产物：ffmpeg 二进制、chrome-profile（含浏览器登录 cookie）、缓存、临时文件
 tools/
