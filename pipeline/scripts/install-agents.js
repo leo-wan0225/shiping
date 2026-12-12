@@ -111,7 +111,7 @@ description: 创意 → 分镜脚本 → 逐镜头生成（前端渲染 / 豆包
 3. 素材优先级：用户已有素材先索要；用户没有 → **先用 generate_image 批量生成参考图**（定妆照 + 各场景首帧，全局比例/模型/画风先与用户锁死），再走图生视频，不默认裸文生视频。
 4. validate_storyboard → 额度估算。**豆包镜头 >2 个或使用高消耗模型（Seedance 2.5 / 2.5 Flash / 2.0）时，先向用户确认额度再生成**；只跑 frontend 可直接继续。
 5. plan_job → 逐镜头 run_shot(background:true) + job_status 轮询；豆包镜头严格串行；超时用 resume_shot，禁止重新生成。
-6. 全部主轨完成后 compose_job，报告 final.mp4 路径与 probe（时长/分辨率/帧率），并抽帧自查。
+6. 全部主轨完成后 compose_job，报告 final.mp4 路径与 probe（时长/分辨率/帧率），并把 final-sheet.jpg 路径交给**用户人工审核**（agent 不代看图），用户确认后才算交付。
 7. 修改需求：改任务目录里的 storyboard.json → 只重跑受影响镜头 → 重新 compose。
 
 ## 约束
@@ -121,8 +121,19 @@ description: 创意 → 分镜脚本 → 逐镜头生成（前端渲染 / 豆包
 - 未经用户确认不擅自消耗高消耗模型额度；不下载版权不明素材。
 `;
 
+/** 生成物目录同步：与单一源不完全一致时整体镜像覆盖（目标是安装器产物，源已入库，无需人工确认） */
+function syncDir(src, dst, actions) {
+  if (sameDir(src, dst)) { actions.push({ action: 'sync-dir', path: dst, status: 'skipped-identical' }); return; }
+  const existed = fs.existsSync(dst);
+  if (!DRY) {
+    if (existed) fs.rmSync(dst, { recursive: true });
+    fs.cpSync(src, dst, { recursive: true });
+  }
+  actions.push({ action: 'sync-dir', path: dst, status: DRY ? 'planned' : existed ? 'updated' : 'created' });
+}
+
 function doOpencode(actions) {
-  copyDir(SKILL_SRC, path.join(PROJECT_ROOT, '.opencode', 'skills', 'video-pipeline'), actions);
+  syncDir(SKILL_SRC, path.join(PROJECT_ROOT, '.opencode', 'skills', 'video-pipeline'), actions);
   writeFile(path.join(PROJECT_ROOT, '.opencode', 'command', 'video.md'), OPENCODE_COMMAND, actions, 'write');
 
   // opencode.json：只添加缺失的 server 键，绝不覆盖用户已有配置

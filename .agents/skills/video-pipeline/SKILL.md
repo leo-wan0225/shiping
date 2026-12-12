@@ -49,12 +49,12 @@ MCP 工具（server: video-pipeline）：
 4. **建任务**：`plan_job` → 记下 jobDir。
 5. **逐镜头生成**：对每个镜头 `run_shot(jobDir, shotId, background:true)`，然后 `job_status` 轮询（间隔 30~60s）。
    - 豆包一次只能跑一个生成任务（有串行锁，第二个任务会返回 DOUBAO_BUSY），禁止并行；frontend 镜头可与等待期并行。
-   - 每条豆包片段落地后自动产出 `frames/<id>-first.jpg`、`<id>-last.jpg`、`<id>-sheet.jpg`（3x2 拼板，目检动作与首帧一致性用）；合成后任务根目录有 `final-sheet.jpg`。
+   - 每条豆包片段落地后自动产出 `frames/<id>-first.jpg`、`<id>-last.jpg`、`<id>-sheet.jpg`（3x2 拼板，**供用户人工审核用**）；合成后任务根目录有 `final-sheet.jpg`。
    - `VIDEO_TIMEOUT` / 中断：**不要重新生成**。已提交过的镜头 state 里带 `resumeUrl`（`resumable: true`），用 `resume_shot` 或 CLI `resume` 恢复；确定要重来才用 `run_shot(force:true)`（会再次消耗额度）。
    - 失败镜头重试前先看 `job_status` 里 meta.settings / message / diag（失败时自动存截图）。
 6. **合成**：全部主轨 done 后 `compose_job` → `final.mp4`。
-7. **交付**：报告 final.mp4 路径、时长/分辨率（compose.probe），并抽 1~2 帧自查（`extract_frame`）。
-   用户要求修改时：改 storyboard.json 对应镜头（在任务目录里），只 `run_shot` 该镜头再 `compose_job`，未改动的镜头不重新生成。
+7. **交付（人工审核）**：报告 final.mp4 路径、时长/分辨率（compose.probe），并把 `final-sheet.jpg`（及需要复查的单帧）路径交给**用户人工审核**。**Agent 不代看图**（无论是否支持多模态）：画面对不对由用户判断，agent 只负责数值指标（probe/文件大小/state 状态）。用户确认后才算交付完成。
+   用户提修改时：改 storyboard.json 对应镜头（在任务目录里），只 `run_shot` 该镜头再 `compose_job`，未改动的镜头不重新生成。
 
 ## 实现方式判断（每镜头逐一过）
 
@@ -121,5 +121,5 @@ MCP 工具（server: video-pipeline）：
 - Windows shell 命令行里避免中文（包装层会截断）：长/中文提示词用文件（CLI `image --prompt-file`；分镜写进 storyboard.json 不受影响）。
 - 豆包生成前：镜头数 >2 或用高消耗模型 → 必须先向用户确认额度。
 - 不要并行运行多个豆包镜头；不要在超时后重新生成（用 resume）。
-- 每次合成后用 compose.probe 汇报时长/分辨率；重要成片先看 final-sheet.jpg 抽帧自查再交付。
+- 每次合成后用 compose.probe 汇报时长/分辨率；**成片质量由用户依据拼板/单帧人工审核，agent 不代看图**（多模态与否都不看，省 token 且画面判断归用户）。
 - 用户未明确说"自动"时，成片交付前把分镜和首帧/尾帧接力方案讲给用户听（简要即可），确认后再生成为宜。

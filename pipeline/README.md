@@ -51,7 +51,7 @@ node pipeline/cli.js frame <video> --last --out tail.png
 - **比例**：shot.ratio > storyboard.ratio > 按首帧图自动推断 > 9:16；`"自动"` 表示跟随豆包。
 - **模型**：Seedance 2.0 Mini（默认 1x）/2.0 Fast(1x)/2.0(2x)/2.5 Flash(2x)/2.5(5x)；时长滑块 4–15s 逐秒。
 - **失败语义**：提交后任何失败都返回 `resumeUrl`（submitted:true），用 resume 恢复，**不要重新生成**；串行锁 `tools/tmp/doubao.lock`（心跳 10 分钟，死进程可接管），并发任务返回 DOUBAO_BUSY。
-- **目检产物**：每条片段自动产出 `frames/<id>-first.jpg`、`<id>-last.jpg`、`<id>-sheet.jpg`（3x2 拼板）；合成后有 `final-sheet.jpg`。
+- **审核产物（供用户人工审核）**：每条片段自动产出 `frames/<id>-first.jpg`、`<id>-last.jpg`、`<id>-sheet.jpg`（3x2 拼板）；合成后有 `final-sheet.jpg`。**Agent 不代看图**——画面对错由用户依据拼板判断，agent 只汇报 probe 数值指标。
 - **图片生成（已实测）**：走首页「图片生成」技能（Seedream 5.5），`generate_image` 工具 / CLI `image`；中文提示词建议 `--prompt-file`（Git Bash 命令行中文会被包装层截断）。
 - **合成**：归一化（尺寸/帧率/SAR/静音轨补齐）→ concat demuxer；叠层用 PNG 序列（alpha 可靠）。本机 gyan essentials 构建 libvpx（VP8/VP9）**不支持 alpha 编码**，webm 输出不带透明通道，仅供预览。
 - **水印**：豆包生成 MP4 与图片均带"豆包AI生成"水印；视频片段可用 shot.postprocess 去水印（见下节），图片无后处理。
