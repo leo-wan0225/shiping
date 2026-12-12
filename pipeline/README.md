@@ -55,6 +55,18 @@ node pipeline/cli.js frame <video> --last --out tail.png
 - **水印**：豆包生成 MP4 与图片均带"豆包AI生成"水印，暂无去水印方案。
 - **路径红线**：所有临时/缓存/产物只在 D 盘项目内（`tools/tmp`、`tools/cache`、`video-work/`）；`lib/env.js` 在进程级强制 TEMP/TMP 指向 `tools/tmp`。
 
+## 多 harness 集成
+
+单一源：`.agents/skills/video-pipeline/SKILL.md`（ZCode 原生可发现，无需 .zcode 副本）。安装器把集成物分发到其他 harness：
+
+```bash
+node pipeline/scripts/install-agents.js <opencode|deepseek|all> [--dry-run] [--force] [--mcp-snippet]
+```
+
+- **opencode**：拷 skill → `.opencode/skills/video-pipeline/`；生成 `.opencode/command/video.md`（`/video` 命令）；合并 `opencode.json` 的 `mcp.video-pipeline`（只添加缺失键，不覆盖用户配置）。已实测 `opencode mcp list` 显示 connected。
+- **deepseek**：合并根 `AGENTS.md`（`<!-- video-pipeline:start/end -->` 标记块，幂等）；其 MCP 配置格式未验证，`--mcp-snippet` 打印标准 mcpServers JSON/TOML 片段供手工粘贴。CLI（Bash 即可用）是无 MCP harness 的可靠兜底。
+- 语义：幂等（内容相同跳过）；目标已存在且不同时报错，`--force` 覆盖前自动备份 `<path>.backup-<时间戳>`；JSON 输出。
+
 ## 一次性准备
 
 1. 调试 Chrome 已配置（`tools/chrome-profile`，端口 9222）：首次使用运行 `node pipeline/lib/doubao/chrome.js` 里的流程（或任一生成命令，会自动启动 Chrome），并在弹出的 Chrome 窗口中登录豆包——登录态存在该 profile 里，之后持久复用。

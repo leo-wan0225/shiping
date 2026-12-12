@@ -2,15 +2,22 @@
 name: video-pipeline
 description: >
   创意短视频生产流水线：用户给创意/需求 → 产出分镜与脚本（storyboard.json）→ 判断每个镜头走
-  「前端代码渲染」还是「豆包生成」（文生视频 / 图生视频 / 首帧-首尾帧）→ 逐镜头生成（尾帧接力保证连贯）→
+  「前端代码渲染」还是「豆包生成」（文生视频 / 图生视频 / 多参考图 / 首帧-首尾帧）→ 逐镜头生成（尾帧接力保证连贯）→
   合并成片 final.mp4。当用户提出"做一个视频、生成宣传片、把创意做成短视频、出分镜脚本、AI 视频、
-  动画视频、视频合成"等需求时使用。豆包能力经 MCP server `video-pipeline`（工具前缀 mcp__video-pipeline__*）。
+  动画视频、视频合成"等需求时使用。豆包能力经 MCP server `video-pipeline` 提供；各 harness 的工具
+  前缀不同，MCP 不可用时一律走 CLI 兜底（见下）。
 ---
 
 # video-pipeline：创意 → 分镜 → 生成 → 合成
 
 把创意判断交给 Agent，把生成、接力、合成交给确定性 pipeline（`D:\ideaspace\shiping\pipeline`）。
 所有产物在 `D:\ideaspace\shiping\video-work\jobs\<任务>\`，所有临时文件在 D 盘项目内，禁止写 C 盘。
+
+## 接入方式（各 harness）
+
+- **有 MCP 的 harness**：注册 stdio server `video-pipeline`（`node D:\ideaspace\shiping\pipeline\mcp-server.js`，cwd 无关）。ZCode 已在 `.zcode/config.json` 注册，OpenCode 由 `pipeline/scripts/install-agents.js opencode` 写入 `opencode.json`。
+- **无 MCP 或工具不可见**：**一律走 CLI 兜底**（多次实测比 MCP 更可靠）：`node D:\ideaspace\shiping\pipeline\cli.js plan|run|compose|resume|status|frame|image|render-frontend ...`（JSON 输出；长任务用 Bash 后台跑）。
+- 命令入口：ZCode `/video`；OpenCode `/video`（由安装器生成）；其余 harness 按 AGENTS.md 的工作流小节执行。
 
 ## 能力与工具
 
@@ -88,7 +95,7 @@ MCP 工具（server: video-pipeline）：
         { "path": "video-work/<素材>/ff02.png", "role": "first" },
         { "path": "video-work/<素材>/ref.png", "role": "ref" }
       ] },
-    { "id": "shot-02", "route": "doubao_t2v", "prompt": "…", "duration": 10,
+    { "id": "shot-03", "route": "doubao_t2v", "prompt": "…", "duration": 10,
       "firstFrame": { "from": "prev", "frame": "last" } },
     { "id": "title-01", "route": "frontend", "html": "video-work/jobs/<任务>/title.html", "duration": 3 },
     { "id": "ov-01", "route": "frontend", "html": "video-work/jobs/<任务>/overlay.html",

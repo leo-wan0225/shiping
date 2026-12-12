@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "video-pipeline": {
+      "type": "local",
+      "command": [
+        "node",
+        "D:\\ideaspace\\shiping\\pipeline\\mcp-server.js"
+      ],
+      "environment": {
+        "DOUBAO_VERBOSE": "1"
+      },
+      "enabled": true
+    }
+  }
+}

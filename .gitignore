@@ -3,12 +3,19 @@ node_modules/
 
 # IDE
 .idea/
-.opencode/
+.opencode/*
+# 白名单：跨 harness 集成产物（其余如第三方剪辑 skill 仍忽略）
+!.opencode/skills/
+!.opencode/command/
+.opencode/skills/*
+!.opencode/skills/video-pipeline/
 
-# ZCode 本地配置：config.json（含本机绝对路径）与会话 plans 忽略；工作流文档（skill/命令）入库
+# ZCode 本地配置：config.json（含本机绝对路径）与会话 plans 忽略；命令文档入库
+# 跨 harness 的 skill 单一源在 .agents/skills/（ZCode/OpenCode 均可发现），命令按 harness 各自存放
 .zcode/*
-!.zcode/skills/
 !.zcode/commands/
+.agents/*
+!.agents/skills/
 
 # 工具与运行时产物：ffmpeg 二进制、chrome-profile（含浏览器登录 cookie）、缓存、临时文件
 tools/
